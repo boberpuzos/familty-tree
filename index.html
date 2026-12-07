@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Родословное древо семьи</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Tahoma, Verdana, sans-serif; background: #faf6ef; color: #3a2a1a; }
+
+  header { text-align: center; padding: 30px 20px 10px; }
+  header h1 { font-size: 2em; color: #5a3a1a; margin-bottom: 6px; }
+  header .subtitle { color: #8a6a4a; font-size: 0.95em; }
+
+  .toolbar { text-align: center; margin: 15px 0 20px; }
+  .toolbar button {
+    background: #8b5e34; color: #fff; border: none; padding: 10px 20px;
+    border-radius: 8px; cursor: pointer; font-size: 0.95em; margin: 0 5px;
+    transition: background 0.2s;
+  }
+  .toolbar button:hover { background: #6b4520; }
+
+  .help-banner {
+    max-width: 900px; margin: 0 auto 20px; background: #fff8e1;
+    border: 1px solid #e0c97a; border-radius: 8px; padding: 15px 50px 15px 20px;
+    font-size: 0.88em; color: #6b5520; position: relative; line-height: 1.6;
+  }
+  .help-banner code { background: #f0e5c0; padding: 2px 6px; border-radius: 3px; font-family: 'Courier New', monospace; }
+  .help-banner .close-help {
+    position: absolute; top: 8px; right: 10px; background: none; border: none;
+    font-size: 22px; cursor: pointer; color: #a08060; line-height: 1;
+  }
+
+  .tree-wrap { overflow-x: auto; padding: 0 10px 20px; }
+  .tree { position: relative; padding: 20px 10px 40px; min-width: fit-content; margin: 0 auto; }
+
+  .lines { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 1; }
+
+  .gen {
+    display: flex; justify-content: center; gap: 20px; flex-wrap: nowrap;
+    position: relative; z-index: 2; margin-bottom: 55px;
+  }
+  .gen:last-child { margin-bottom: 0; }
+
+  .person {
+    background: #fff; border: 2px solid #d4b896; border-radius: 12px;
+    padding: 12px 10px; width: 165px; text-align: center; cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    box-shadow: 0 2px 6px rgba(139,94,52,0.08); flex-shrink: 0;
+  }
+  .person:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(139,94,52,0.22); border-color: #8b5e34; }
+  .person.even { border-top: 4px solid #7a9bb5; }
+  .person.odd  { border-top: 4px solid #c48a9e; }
+
+  .person .photo {
+    width: 76px; height: 76px; margin: 0 auto 8px; border-radius: 50%;
+    background: #f0e5d0; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; font-size: 38px;
+  }
+  .person .photo img { width: 100%; height: 100%; object-fit: cover; }
+  .person .surname { font-weight: 700; font-size: 0.95em; color: #5a3a1a; }
+  .person .name { font-size: 0.82em; color: #6b4520; margin-bottom: 4px; line-height: 1.3; }
+  .person .years { font-size: 0.78em; color: #a08060; }
+
+  .modal {
+    display: none; position: fixed; inset: 0; background: rgba(58,42,26,0.6);
+    z-index: 100; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal.show { display: flex; }
+  .modal-content {
+    background: #fff; border-radius: 16px; padding: 30px; max-width: 560px;
+    width: 100%; max-height: 90vh; overflow-y: auto; position: relative;
+    animation: pop 0.2s ease-out;
+  }
+  @keyframes pop { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .modal-content .close {
+    position: absolute; top: 10px; right: 15px; background: none; border: none;
+    font-size: 30px; color: #a08060; cursor: pointer; line-height: 1;
+  }
+  .modal-content .close:hover { color: #5a3a1a; }
+
+  .modal-photo {
+    width: 110px; height: 110px; margin: 0 auto 15px; border-radius: 50%;
+    background: #f0e5d0; display: flex; align-items: center; justify-content: center;
+    font-size: 55px; overflow: hidden;
+  }
+  .modal-photo img { width: 100%; height: 100%; object-fit: cover; }
+
+  .modal-content h2 { text-align: center; color: #5a3a1a; font-size: 1.25em; margin-bottom: 4px; }
+  .modal-years { text-align: center; color: #a08060; margin-bottom: 20px; font-size: 0.92em; }
+
+  .modal-details dl { display: grid; gap: 2px; }
+  .modal-details dt {
+    font-weight: 700; color: #8b5e34; margin-top: 12px; font-size: 0.78em;
+    text-transform: uppercase; letter-spacing: 0.6px;
+  }
+  .modal-details dt:first-child { margin-top: 0; }
+  .modal-details dd { color: #3a2a1a; font-size: 0.95em; margin-top: 2px; line-height: 1.4; }
+
+  @media (max-width: 700px) {
+    .gen { gap: 12px; }
+    .person { width: 140px; padding: 10px 8px; }
+    .person .photo { width: 62px; height: 62px; font-size: 30px; }
+    header h1 { font-size: 1.4em; }
+  }
+
+  @media print {
+    .toolbar, .help-banner, .modal, .modal-content .close { display: none !important; }
+    body { background: #fff; }
+    .person { box-shadow: none; }
+    .tree-wrap { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="tree-title">Родословное древо семьи Ивановых</h1>
+  <div class="subtitle">Нажмите на карточку человека, чтобы увидеть подробности</div>
+</header>
+
+<div class="toolbar">
+  <button onclick="window.print()">🖨️ Печать / PDF</button>
+</div>
+
+<div class="help-banner" id="help-banner">
+  <button class="close-help" onclick="document.getElementById('help-banner').style.display='none'">&times;</button>
+  <b>Как заполнить своими данными:</b> откройте этот файл в Блокноте и найдите в скрипте внизу блок
+  <code>const people = [...]</code> — там подробные комментарии. Меняйте <code>surname</code>, <code>name</code>,
+  <code>birth</code>, <code>death</code>, <code>photo</code> (имя файла фото рядом с HTML или ссылка) и поля
+  <code>details</code>. Заголовок меняется в <code>treeTitle</code>. Строку <code>parents: [...]</code> указывайте
+  для детей (id родителей), чтобы провести линии.
+</div>
+
+<div class="tree-wrap">
+  <div class="tree" id="tree">
+    <svg class="lines" id="lines"></svg>
+    <!-- поколения появятся здесь -->
+  </div>
+</div>
+
+<!-- Модальное окно с подробностями -->
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <button class="close" onclick="closeModal()">&times;</button>
+    <div class="modal-photo" id="m-photo"></div>
+    <h2 id="m-name"></h2>
+    <div class="modal-years" id="m-years"></div>
+    <div class="modal-details"><dl id="m-details"></dl></div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   ⚙️  ИЗМЕНИТЕ ЗДЕСЬ: ваши данные
+   ================================================================
+   Каждый человек — объект:
+   {
+     id:      уникальный код (любая строка),
+     gen:     номер поколения: 1 — вы, 2 — родители, 3 — бабушки/деды, 4 — пра…,
+     surname: 'Фамилия',
+     name:    'Имя Отчество',
+     birth:   год рождения (число),
+     death:   год смерти (число) или null, если жив,
+     photo:   '' — заглушка-человечек, '👩' — эмодзи, 'ivanov.jpg' — файл рядом с HTML, 'https://…' — ссылка,
+     parents: ['id родителя 1', 'id родителя 2'] — только для детей,
+     details: {
+       children:    'сколько детей / кто',
+       nationality: 'национальность',
+       religion:    'религиозная принадлежность',
+       education:   'образование',
+       profession:  'профессия',
+       movements:   'территориальные перемещения',
+       extra:       'любая другая информация'
+     }
+   }
+
+   ⬇️ Замените пример ниже на свою семью ⬇️
+   ================================================================ */
+
+const treeTitle = 'Родословное древо семьи Ивановых';
+
+const people = [
+  /* ---------- Поколение 4 (прабабушки / прадеды) ---------- */
+  { id: 'g4-1', gen: 4, surname: 'Иванов', name: 'Пётр Сергеевич', birth: 1920, death: 1985, photo: '👨',
+    details: { children: '2 (Сергей, Ольга)', nationality: 'русский', religion: 'православный',
+      education: '7 классов, ремесленное училище', profession: 'токарь на заводе',
+      movements: 'д. Ключи → Казань (1938) → фронт (1941–1945) → Казань (1946)',
+      extra: 'Участник ВОВ, медаль «За отвагу»; увлекался рыбалкой' } },
+
+  { id: 'g4-2', gen: 4, surname: 'Иванова', name: 'Анна Ивановна', birth: 1923, death: 2001, photo: '👩',
+    details: { children: '2 (Сергей, Ольга)', nationality: 'русская', religion: 'православная',
+      education: 'среднее', profession: 'швея',
+      movements: 'г. Казань (всю жизнь)',
+      extra: 'Пела в хоре, вязала' } },
+
+  /* ---------- Поколение 3 (бабушки / деды, дяди / тёти) ---------- */
+  { id: 'g3-1', gen: 3, surname: 'Иванов', name: 'Сергей Петрович', birth: 1948, death: 2010, photo: '👨',
+    parents: ['g4-1', 'g4-2'],
+    details: { children: '1 (Алексей)', nationality: 'русский', religion: 'православный',
+      education: 'высшее, КАИ', profession: 'инженер-конструктор',
+      movements: 'Казань → Москва (1970)',
+      extra: 'Увлекался шахматами' } },
+
+  { id: 'g3-2', gen: 3, surname: 'Иванова', name: 'Ольга Петровна', birth: 1952, death: null, photo: '👩',
+    parents: ['g4-1', 'g4-2'],
+    details: { children: '2 (Ирина, Павел)', nationality: 'русская', religion: 'православная',
+      education: 'среднее специальное, педучилище', profession: 'учитель начальных классов',
+      movements: 'Казань (всю жизнь)',
+      extra: 'Отличник народного просвещения' } },
+
+  /* ---------- Поколение 2 (родители) ---------- */
+  { id: 'g2-1', gen: 2, surname: 'Иванов', name: 'Алексей Сергеевич', birth: 1975, death: null, photo: '👨',
+    parents: ['g3-1'],
+    details: { children: '1 (Дмитрий)', nationality: 'русский', religion: 'православный',
+      education: 'высшее, МГТУ им. Баумана', profession: 'программист',
+      movements: 'Москва → Санкт-Петербург (2005)',
+      extra: 'Хобби: фотография' } },
+
+  /* ---------- Поколение 1 (вы) ---------- */
+  { id: 'g1-1', gen: 1, surname: 'Иванов', name: 'Дмитрий Алексеевич', birth: 2000, death: null, photo: '🧑',
+    parents: ['g2-1'],
+    details: { children: '—', nationality: 'русский', religion: 'православный',
+      education: 'студент', profession: '—',
+      movements: 'Санкт-Петербург',
+      extra: 'Учусь в 11 классе' } },
+];
+
+/* ================================================================
+   Ниже — код отрисовки. Можно не трогать.
+   ================================================================ */
+
+const DETAIL_LABELS = {
+  children: 'Дети',
+  nationality: 'Национальность',
+  religion: 'Религиозная принадлежность',
+  education: 'Образование',
+  profession: 'Профессия',
+  movements: 'Территориальные перемещения',
+  extra: 'Дополнительно'
+};
+
+const MODAL_LABELS = {
+  children: 'Дети',
+  nationality: 'Национальность',
+  religion: 'Религия',
+  education: 'Образование',
+  profession: 'Профессия',
+  movements: 'Перемещения',
+  extra: 'Дополнительно'
+};
+
+function isImagePath(s) {
+  if (!s) return false;
+  return /^(https?:|data:)/.test(s) || /\.(jpe?g|png|gif|webp|svg)$/i.test(s);
+}
+
+function photoInner(p) {
+  if (isImagePath(p.photo)) return '<img src="' + p.photo + '" alt="">';
+  return p.photo || '👤';
+}
+
+function yearsText(p) {
+  return p.death ? p.birth + '–' + p.death : p.birth + '–н.в.';
+}
+
+function renderPerson(p) {
+  return (
+    '<div class="person ' + (p.gen % 2 === 0 ? 'even' : 'odd') + '" data-id="' + p.id + '">' +
+      '<div class="photo">' + photoInner(p) + '</div>' +
+      '<div class="surname">' + p.surname + '</div>' +
+      '<div class="name">' + p.name + '</div>' +
+      '<div class="years">' + yearsText(p) + '</div>' +
+    '</div>'
+  );
+}
+
+function renderTree() {
+  document.getElementById('tree-title').textContent = treeTitle;
+  const tree = document.getElementById('tree');
+  const lines = document.getElementById('lines');
+  tree.innerHTML = '';
+  tree.appendChild(lines);
+
+  const gens = [...new Set(people.map(p => p.gen))].sort((a, b) => b - a);
+  gens.forEach(g => {
+    const row = document.createElement('div');
+    row.className = 'gen';
+    people.filter(p => p.gen === g).forEach(p => { row.insertAdjacentHTML('beforeend', renderPerson(p)); });
+    tree.appendChild(row);
+  });
+
+  // обработчики клика
+  tree.querySelectorAll('.person').forEach(el => {
+    el.addEventListener('click', () => openPerson(el.dataset.id));
+  });
+
+  // линии рисуем после отрисовки
+  setTimeout(drawLines, 50);
+}
+
+function drawLines() {
+  const tree = document.getElementById('tree');
+  const svg = document.getElementById('lines');
+  const treeRect = tree.getBoundingClientRect();
+  const scrollX = tree.parentElement.scrollLeft || 0;
+  const scrollY = tree.parentElement.scrollTop || 0;
+  const W = tree.scrollWidth;
+  const H = tree.scrollHeight;
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.style.width = W + 'px';
+  svg.style.height = H + 'px';
+  svg.innerHTML = '';
+
+  const STROKE = '#8b5e34';
+
+  people.forEach(p => {
+    if (!p.parents || !p.parents.length) return;
+    const childEl = tree.querySelector('[data-id="' + p.id + '"]');
+    if (!childEl) return;
+
+    const cr = childEl.getBoundingClientRect();
+    const cx = cr.left - treeRect.left + scrollX + cr.width / 2;
+    const cy = cr.top - treeRect.top + scrollY;
+
+    const parentEls = p.parents
+      .map(id => tree.querySelector('[data-id="' + id + '"]'))
+      .filter(Boolean);
+    if (!parentEls.length) return;
+
+    const midY = cy - 28;
+
+    // вертикальный отрезок от ребёнка вверх
+    const v = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    v.setAttribute('x1', cx); v.setAttribute('y1', cy);
+    v.setAttribute('x2', cx); v.setAttribute('y2', midY);
+    v.setAttribute('stroke', STROKE); v.setAttribute('stroke-width', '2');
+    svg.appendChild(v);
+
+    // горизонтальная развилка к каждому родителю
+    parentEls.forEach(pe => {
+      const pr = pe.getBoundingClientRect();
+      const px = pr.left - treeRect.left + scrollX + pr.width / 2;
+      const py = pr.bottom - treeRect.top + scrollY;
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M ' + cx + ' ' + midY + ' L ' + px + ' ' + midY + ' L ' + px + ' ' + py);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', STROKE);
+      path.setAttribute('stroke-width', '2');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(path);
+    });
+  });
+}
+
+function openPerson(id) {
+  const p = people.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('m-photo').innerHTML = photoInner(p);
+  document.getElementById('m-name').textContent = p.surname + ' ' + p.name;
+  document.getElementById('m-years').textContent = yearsText(p);
+
+  const dl = document.getElementById('m-details');
+  dl.innerHTML = '';
+  Object.keys(MODAL_LABELS).forEach(key => {
+    const val = p.details && p.details[key];
+    if (!val) return;
+    const dt = document.createElement('dt'); dt.textContent = MODAL_LABELS[key];
+    const dd = document.createElement('dd'); dd.textContent = val;
+    dl.appendChild(dt); dl.appendChild(dd);
+  });
+
+  document.getElementById('modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+}
+
+// закрытие по клику на фон и по Esc
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target.id === 'modal') closeModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+});
+
+// перерисовка линий при изменении размера окна
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(drawLines, 150);
+});
+
+// запуск
+renderTree();
+</script>
+</body>
+</html>
